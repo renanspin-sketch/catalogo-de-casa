@@ -141,7 +141,10 @@ function load(){
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
   catch(e){ return []; }
 }
-function save(items){ localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+function save(items){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); return true; }
+  catch(e){ return false; }
+}
 function esc(s){
   return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -255,10 +258,23 @@ document.getElementById('f-img-file').addEventListener('change', function(){
   if(!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    pendingImgData = reader.result;
-    document.getElementById('img-file-preview-img').src = pendingImgData;
-    document.getElementById('img-file-preview').style.display = 'block';
-    document.getElementById('f-img').value = '';
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1000;
+      let w = img.width, h = img.height;
+      if(w > maxDim || h > maxDim){
+        if(w > h){ h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      pendingImgData = canvas.toDataURL('image/jpeg', 0.75);
+      document.getElementById('img-file-preview-img').src = pendingImgData;
+      document.getElementById('img-file-preview').style.display = 'block';
+      document.getElementById('f-img').value = '';
+    };
+    img.src = reader.result;
   };
   reader.readAsDataURL(file);
 });
@@ -280,11 +296,21 @@ document.getElementById('form-add').addEventListener('submit', function(e){
   const editIndex = document.getElementById('f-edit-index').value;
   if(editIndex !== ''){
     const idx = parseInt(editIndex, 10);
+    const previous = items[idx];
     items[idx] = {...items[idx], title, url, img, price, notes};
+    if(!save(items)){
+      items[idx] = previous;
+      alert('Não foi possível salvar: a imagem é muito grande para o armazenamento do navegador. Tente outra foto ou use um link de imagem.');
+      return;
+    }
   } else {
     items.push({title, url, img, price, notes, addedAt: Date.now()});
+    if(!save(items)){
+      items.pop();
+      alert('Não foi possível salvar: a imagem é muito grande para o armazenamento do navegador. Tente outra foto ou use um link de imagem.');
+      return;
+    }
   }
-  save(items);
   render();
   resetForm();
 });
