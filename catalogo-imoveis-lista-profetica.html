@@ -135,16 +135,9 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'listaProfeticaImoveis_v1';
+const LEGACY_STORAGE_KEY = 'listaProfeticaImoveis_v1';
+const MIGRATION_DONE_KEY = 'listaProfeticaMigrated_v1';
 
-function load(){
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
-  catch(e){ return []; }
-}
-function save(items){
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); return true; }
-  catch(e){ return false; }
-}
 function esc(s){
   return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -152,7 +145,64 @@ function domainOf(url){
   try { return new URL(url).hostname.replace('www.',''); } catch(e){ return url; }
 }
 
-let items = load();
+let items = [];
+
+async function apiGetItems(){
+  const res = await fetch('/api/items');
+  if(!res.ok) throw new Error('Falha ao carregar itens');
+  return res.json();
+}
+async function apiCreateItem(payload){
+  const res = await fetch('/api/items', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  if(!res.ok) throw new Error('Falha ao criar item');
+  return res.json();
+}
+async function apiUpdateItem(id, payload){
+  const res = await fetch('/api/items?id=' + encodeURIComponent(id), {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  if(!res.ok) throw new Error('Falha ao atualizar item');
+  return res.json();
+}
+async function apiDeleteItem(id){
+  const res = await fetch('/api/items?id=' + encodeURIComponent(id), {method:'DELETE'});
+  if(!res.ok) throw new Error('Falha ao remover item');
+}
+async function apiUploadImage(dataUrl){
+  const res = await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({dataUrl})});
+  if(!res.ok) throw new Error('Falha ao enviar imagem');
+  const json = await res.json();
+  return json.url;
+}
+
+async function migrateLegacyLocalStorage(){
+  if(localStorage.getItem(MIGRATION_DONE_KEY)) return;
+  let legacy = [];
+  try { legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY)) || []; } catch(e){ legacy = []; }
+  if(!Array.isArray(legacy) || legacy.length === 0){
+    localStorage.setItem(MIGRATION_DONE_KEY, '1');
+    return;
+  }
+  for(const it of legacy){
+    try {
+      let img = it.img || '';
+      if(img.startsWith('data:')){ img = await apiUploadImage(img); }
+      await apiCreateItem({title: it.title||'', url: it.url||'', img, price: it.price||'', notes: it.notes||''});
+    } catch(e){ /* skip item that fails to migrate */ }
+  }
+  localStorage.setItem(MIGRATION_DONE_KEY, '1');
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+}
+
+async function loadItems(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '<div class="empty">Carregando…</div>';
+  try {
+    await migrateLegacyLocalStorage();
+    items = await apiGetItems();
+    render();
+  } catch(e){
+    grid.innerHTML = '<div class="empty">Não foi possível carregar o catálogo. Verifique sua conexão e recarregue a página.</div>';
+  }
+}
 
 function render(){
   const grid = document.getElementById('grid');
@@ -174,39 +224,44 @@ function render(){
         ${it.price ? `<div class="price">${esc(it.price)}</div>` : ''}
         ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
         <div class="actions">
-          <button class="btn btn-primary btn-small" onclick="openPreview(${idx})">🔍 Pré-visualizar</button>
+          <button class="btn btn-primary btn-small" onclick="openPreview('${it.id}')">🔍 Pré-visualizar</button>
           <a class="btn btn-ghost btn-small" href="${esc(it.url)}" target="_blank" rel="noopener">Abrir site ↗</a>
-          <button class="btn btn-ghost btn-small" onclick="editItem(${idx})">✏️ Editar</button>
-          <button class="btn btn-danger btn-small" onclick="removeItem(${idx})">Remover</button>
+          <button class="btn btn-ghost btn-small" onclick="editItem('${it.id}')">✏️ Editar</button>
+          <button class="btn btn-danger btn-small" onclick="removeItem('${it.id}')">Remover</button>
         </div>
       </div>
     </div>
   `).join('');
 }
 
-function removeItem(idx){
-  if(!confirm('Remover "' + (items[idx].title || items[idx].url) + '" da lista?')) return;
-  items.splice(idx,1);
-  save(items);
-  render();
+async function removeItem(id){
+  const it = items.find(x => x.id === id);
+  if(!it) return;
+  if(!confirm('Remover "' + (it.title || it.url) + '" da lista?')) return;
+  try {
+    await apiDeleteItem(id);
+    await loadItems();
+  } catch(e){
+    alert('Não foi possível remover. Verifique sua conexão e tente novamente.');
+  }
 }
 
-function editItem(idx){
-  const it = items[idx];
-  document.getElementById('f-edit-index').value = idx;
+function editItem(id){
+  const it = items.find(x => x.id === id);
+  if(!it) return;
+  document.getElementById('f-edit-index').value = id;
   document.getElementById('f-title').value = it.title || '';
   document.getElementById('f-price').value = it.price || '';
   document.getElementById('f-url').value = it.url || '';
-  document.getElementById('f-img').value = (it.img && !it.img.startsWith('data:')) ? it.img : '';
+  document.getElementById('f-img').value = it.img || '';
   document.getElementById('f-notes').value = it.notes || '';
   document.getElementById('f-img-file').value = '';
-  if(it.img && it.img.startsWith('data:')){
+  pendingImgData = '';
+  if(it.img){
     document.getElementById('img-file-preview-img').src = it.img;
     document.getElementById('img-file-preview').style.display = 'block';
-    pendingImgData = it.img;
   } else {
     document.getElementById('img-file-preview').style.display = 'none';
-    pendingImgData = '';
   }
   document.getElementById('form-title').textContent = 'Editar imóvel';
   document.getElementById('btn-submit').textContent = 'Salvar alterações';
@@ -225,8 +280,9 @@ function resetForm(){
 }
 document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
 
-function openPreview(idx){
-  const it = items[idx];
+function openPreview(id){
+  const it = items.find(x => x.id === id);
+  if(!it) return;
   document.getElementById('modal-title').textContent = it.title || domainOf(it.url);
   document.getElementById('modal-open').href = it.url;
   document.getElementById('modal-fallback-link').href = it.url;
@@ -284,35 +340,40 @@ document.getElementById('btn-clear-img-file').addEventListener('click', () => {
   document.getElementById('img-file-preview').style.display = 'none';
 });
 
-document.getElementById('form-add').addEventListener('submit', function(e){
+document.getElementById('form-add').addEventListener('submit', async function(e){
   e.preventDefault();
+  const submitBtn = document.getElementById('btn-submit');
   const title = document.getElementById('f-title').value.trim();
   const url = document.getElementById('f-url').value.trim();
   const urlImg = document.getElementById('f-img').value.trim();
-  const img = pendingImgData || urlImg;
   const price = document.getElementById('f-price').value.trim();
   const notes = document.getElementById('f-notes').value.trim();
   if(!url){ return; }
-  const editIndex = document.getElementById('f-edit-index').value;
-  if(editIndex !== ''){
-    const idx = parseInt(editIndex, 10);
-    const previous = items[idx];
-    items[idx] = {...items[idx], title, url, img, price, notes};
-    if(!save(items)){
-      items[idx] = previous;
-      alert('Não foi possível salvar: a imagem é muito grande para o armazenamento do navegador. Tente outra foto ou use um link de imagem.');
-      return;
+  submitBtn.disabled = true;
+  const originalLabel = submitBtn.textContent;
+  submitBtn.textContent = 'Salvando…';
+  try {
+    let img = urlImg;
+    if(pendingImgData && pendingImgData.startsWith('data:')){
+      img = await apiUploadImage(pendingImgData);
+    } else if(pendingImgData){
+      img = pendingImgData;
     }
-  } else {
-    items.push({title, url, img, price, notes, addedAt: Date.now()});
-    if(!save(items)){
-      items.pop();
-      alert('Não foi possível salvar: a imagem é muito grande para o armazenamento do navegador. Tente outra foto ou use um link de imagem.');
-      return;
+    const payload = {title, url, img, price, notes};
+    const editId = document.getElementById('f-edit-index').value;
+    if(editId){
+      await apiUpdateItem(editId, payload);
+    } else {
+      await apiCreateItem(payload);
     }
+    await loadItems();
+    resetForm();
+  } catch(e){
+    alert('Não foi possível salvar. Verifique sua conexão e tente novamente.');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalLabel;
   }
-  render();
-  resetForm();
 });
 
 document.getElementById('btn-export').addEventListener('click', () => {
@@ -326,21 +387,24 @@ document.getElementById('f-import').addEventListener('change', function(){
   const file = this.files[0];
   if(!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const imported = JSON.parse(reader.result);
-      if(Array.isArray(imported)){
-        items = imported;
-        save(items);
-        render();
-        alert('Backup importado com sucesso!');
+      if(!Array.isArray(imported)) throw new Error('formato inválido');
+      for(const it of imported){
+        let img = it.img || '';
+        if(img.startsWith('data:')){ img = await apiUploadImage(img); }
+        await apiCreateItem({title: it.title||'', url: it.url||'', img, price: it.price||'', notes: it.notes||''});
       }
-    } catch(e){ alert('Arquivo inválido.'); }
+      await loadItems();
+      alert('Backup importado com sucesso!');
+    } catch(e){ alert('Arquivo inválido ou falha ao importar.'); }
   };
   reader.readAsText(file);
+  this.value = '';
 });
 
-render();
+loadItems();
 </script>
 </body>
 </html>
