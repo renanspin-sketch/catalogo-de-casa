@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista Profética — Catálogo de Imóveis</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --accent:#f59e0b; --accent2:#fbbf24;
+    --text:#e2e8f0; --muted:#94a3b8; --danger:#ef4444; --ok:#22c55e;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#0f172a,#111827);color:var(--text);min-height:100vh;}
+  header{padding:28px 24px 12px;text-align:center;}
+  header h1{margin:0;font-size:26px;letter-spacing:.5px;}
+  header p{color:var(--muted);margin:6px 0 0;font-size:14px;}
+  main{max-width:1100px;margin:0 auto;padding:16px 20px 60px;}
+  .panel{background:var(--card);border:1px solid #334155;border-radius:14px;padding:18px 20px;margin-bottom:24px;box-shadow:0 4px 18px rgba(0,0,0,.25);}
+  .panel h2{margin:0 0 14px;font-size:16px;color:var(--accent2);}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  form .full{grid-column:1/-1;}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  input, textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:var(--text);font-size:14px;}
+  input:focus, textarea:focus{outline:2px solid var(--accent);}
+  textarea{resize:vertical;min-height:44px;}
+  .btn{cursor:pointer;border:none;border-radius:8px;padding:10px 18px;font-weight:600;font-size:14px;}
+  .btn-primary{background:var(--accent);color:#1e1300;}
+  .btn-primary:hover{background:var(--accent2);}
+  .btn-ghost{background:transparent;border:1px solid #475569;color:var(--text);}
+  .btn-danger{background:transparent;border:1px solid var(--danger);color:var(--danger);}
+  .btn-danger:hover{background:var(--danger);color:#fff;}
+  .btn-small{padding:6px 10px;font-size:12px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;}
+  .card{background:var(--card);border:1px solid #334155;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s;}
+  .card:hover{transform:translateY(-3px);}
+  .thumb{height:150px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:42px;color:#475569;position:relative;overflow:hidden;}
+  .thumb img{width:100%;height:100%;object-fit:cover;}
+  .badge{position:absolute;top:8px;left:8px;background:var(--accent);color:#1e1300;font-weight:700;font-size:13px;padding:3px 9px;border-radius:20px;}
+  .body{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1;}
+  .title{font-weight:600;font-size:15px;line-height:1.3;}
+  .domain{font-size:12px;color:var(--muted);}
+  .price{font-size:14px;color:var(--ok);font-weight:600;}
+  .notes{font-size:12px;color:var(--muted);white-space:pre-wrap;max-height:60px;overflow:auto;}
+  .actions{margin-top:auto;display:flex;gap:6px;padding-top:8px;flex-wrap:wrap;}
+  .empty{text-align:center;color:var(--muted);padding:40px 0;}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .modal.hidden{display:none;}
+  .modal-box{background:#0f172a;border:1px solid #334155;border-radius:12px;width:100%;max-width:900px;height:85vh;display:flex;flex-direction:column;overflow:hidden;}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #334155;}
+  .modal-head span{font-size:13px;color:var(--muted);}
+  .modal-body{flex:1;background:#fff;position:relative;}
+  .modal-body iframe{width:100%;height:100%;border:none;}
+  .modal-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#0f172a;color:var(--text);text-align:center;padding:20px;}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;}
+  .toolbar h2{margin:0;}
+  .count{color:var(--muted);font-size:13px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏠 Lista Profética</h1>
+  <p>Catálogo pessoal de imóveis salvos — visualize, pré-visualize e organize seus links</p>
+</header>
+<main>
+  <section class="panel">
+    <h2 id="form-title">Adicionar novo imóvel</h2>
+    <form id="form-add">
+      <input type="hidden" id="f-edit-index" value="">
+      <div>
+        <label>Título / Nome do imóvel</label>
+        <input type="text" id="f-title" placeholder="Ex: Apartamento 2 quartos - Bairro X" required>
+      </div>
+      <div>
+        <label>Preço (opcional)</label>
+        <input type="text" id="f-price" placeholder="Ex: R$ 350.000">
+      </div>
+      <div class="full">
+        <label>Link do imóvel (URL) *</label>
+        <input type="url" id="f-url" placeholder="https://..." required>
+      </div>
+      <div class="full">
+        <label>URL da imagem de capa (opcional — cole o link da foto do anúncio)</label>
+        <input type="url" id="f-img" placeholder="https://.../foto.jpg">
+      </div>
+      <div class="full">
+        <label>Ou envie uma foto do dispositivo para capa (opcional)</label>
+        <input type="file" id="f-img-file" accept="image/*">
+        <div id="img-file-preview" style="margin-top:8px;display:none;">
+          <img id="img-file-preview-img" style="max-height:100px;border-radius:8px;border:1px solid #334155;">
+          <button type="button" id="btn-clear-img-file" class="btn btn-ghost btn-small" style="margin-left:8px;">Remover foto</button>
+        </div>
+      </div>
+      <div class="full">
+        <label>Observações (opcional)</label>
+        <textarea id="f-notes" placeholder="Anotações, endereço, contato..."></textarea>
+      </div>
+      <div class="full" style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary" id="btn-submit">+ Adicionar imóvel</button>
+        <button type="button" id="btn-cancel-edit" class="btn btn-ghost" style="display:none;">Cancelar edição</button>
+        <button type="button" id="btn-export" class="btn btn-ghost">Exportar backup (.json)</button>
+        <label class="btn btn-ghost" style="margin:0;cursor:pointer;">
+          Importar backup
+          <input type="file" id="f-import" accept="application/json" style="display:none;">
+        </label>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Catálogo de imóveis</h2>
+      <span class="count" id="count-label"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modal-title">Pré-visualização</strong>
+      <div>
+        <a id="modal-open" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-small">Abrir site ↗</a>
+        <button id="modal-close" class="btn btn-ghost btn-small">Fechar ✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <iframe id="modal-iframe" referrerpolicy="no-referrer"></iframe>
+      <div class="modal-fallback hidden" id="modal-fallback">
+        <p>Este site pode não permitir pré-visualização incorporada.</p>
+        <a href="#" id="modal-fallback-link" target="_blank" rel="noopener" class="btn btn-primary">Abrir site em nova aba ↗</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'listaProfeticaImoveis_v1';
+
+function load(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e){ return []; }
+}
+function save(items){ localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+function esc(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function domainOf(url){
+  try { return new URL(url).hostname.replace('www.',''); } catch(e){ return url; }
+}
+
+let items = load();
+
+function render(){
+  const grid = document.getElementById('grid');
+  const countLabel = document.getElementById('count-label');
+  countLabel.textContent = items.length + (items.length===1 ? ' imóvel' : ' imóveis');
+  if(items.length === 0){
+    grid.innerHTML = '<div class="empty">Nenhum imóvel cadastrado ainda. Adicione o primeiro link acima ☝️</div>';
+    return;
+  }
+  grid.innerHTML = items.map((it, idx) => `
+    <div class="card">
+      <div class="thumb">
+        <span class="badge">#${idx+1}</span>
+        ${it.img ? `<img src="${esc(it.img)}" alt="" onerror="this.parentElement.innerHTML='<span class=badge>#${idx+1}</span>🏠'">` : '🏠'}
+      </div>
+      <div class="body">
+        <div class="title">${esc(it.title) || '(sem título)'}</div>
+        <div class="domain">${esc(domainOf(it.url))}</div>
+        ${it.price ? `<div class="price">${esc(it.price)}</div>` : ''}
+        ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
+        <div class="actions">
+          <button class="btn btn-primary btn-small" onclick="openPreview(${idx})">🔍 Pré-visualizar</button>
+          <a class="btn btn-ghost btn-small" href="${esc(it.url)}" target="_blank" rel="noopener">Abrir site ↗</a>
+          <button class="btn btn-ghost btn-small" onclick="editItem(${idx})">✏️ Editar</button>
+          <button class="btn btn-danger btn-small" onclick="removeItem(${idx})">Remover</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function removeItem(idx){
+  if(!confirm('Remover "' + (items[idx].title || items[idx].url) + '" da lista?')) return;
+  items.splice(idx,1);
+  save(items);
+  render();
+}
+
+function editItem(idx){
+  const it = items[idx];
+  document.getElementById('f-edit-index').value = idx;
+  document.getElementById('f-title').value = it.title || '';
+  document.getElementById('f-price').value = it.price || '';
+  document.getElementById('f-url').value = it.url || '';
+  document.getElementById('f-img').value = (it.img && !it.img.startsWith('data:')) ? it.img : '';
+  document.getElementById('f-notes').value = it.notes || '';
+  document.getElementById('f-img-file').value = '';
+  if(it.img && it.img.startsWith('data:')){
+    document.getElementById('img-file-preview-img').src = it.img;
+    document.getElementById('img-file-preview').style.display = 'block';
+    pendingImgData = it.img;
+  } else {
+    document.getElementById('img-file-preview').style.display = 'none';
+    pendingImgData = '';
+  }
+  document.getElementById('form-title').textContent = 'Editar imóvel';
+  document.getElementById('btn-submit').textContent = 'Salvar alterações';
+  document.getElementById('btn-cancel-edit').style.display = '';
+  document.getElementById('form-add').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function resetForm(){
+  document.getElementById('form-add').reset();
+  document.getElementById('f-edit-index').value = '';
+  document.getElementById('img-file-preview').style.display = 'none';
+  pendingImgData = '';
+  document.getElementById('form-title').textContent = 'Adicionar novo imóvel';
+  document.getElementById('btn-submit').textContent = '+ Adicionar imóvel';
+  document.getElementById('btn-cancel-edit').style.display = 'none';
+}
+document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
+
+function openPreview(idx){
+  const it = items[idx];
+  document.getElementById('modal-title').textContent = it.title || domainOf(it.url);
+  document.getElementById('modal-open').href = it.url;
+  document.getElementById('modal-fallback-link').href = it.url;
+  const iframe = document.getElementById('modal-iframe');
+  const fallback = document.getElementById('modal-fallback');
+  fallback.classList.add('hidden');
+  iframe.classList.remove('hidden');
+  iframe.src = it.url;
+  setTimeout(() => {
+    try {
+      if(!iframe.contentWindow || iframe.contentDocument === null){
+        fallback.classList.remove('hidden');
+      }
+    } catch(e){ /* cross-origin is expected & fine, means it probably loaded */ }
+  }, 1200);
+  document.getElementById('modal').classList.remove('hidden');
+}
+document.getElementById('modal-close').addEventListener('click', () => {
+  document.getElementById('modal').classList.add('hidden');
+  document.getElementById('modal-iframe').src = 'about:blank';
+});
+document.getElementById('modal').addEventListener('click', (e) => {
+  if(e.target.id === 'modal') { document.getElementById('modal-close').click(); }
+});
+
+let pendingImgData = '';
+document.getElementById('f-img-file').addEventListener('change', function(){
+  const file = this.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingImgData = reader.result;
+    document.getElementById('img-file-preview-img').src = pendingImgData;
+    document.getElementById('img-file-preview').style.display = 'block';
+    document.getElementById('f-img').value = '';
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('btn-clear-img-file').addEventListener('click', () => {
+  pendingImgData = '';
+  document.getElementById('f-img-file').value = '';
+  document.getElementById('img-file-preview').style.display = 'none';
+});
+
+document.getElementById('form-add').addEventListener('submit', function(e){
+  e.preventDefault();
+  const title = document.getElementById('f-title').value.trim();
+  const url = document.getElementById('f-url').value.trim();
+  const urlImg = document.getElementById('f-img').value.trim();
+  const img = pendingImgData || urlImg;
+  const price = document.getElementById('f-price').value.trim();
+  const notes = document.getElementById('f-notes').value.trim();
+  if(!url){ return; }
+  const editIndex = document.getElementById('f-edit-index').value;
+  if(editIndex !== ''){
+    const idx = parseInt(editIndex, 10);
+    items[idx] = {...items[idx], title, url, img, price, notes};
+  } else {
+    items.push({title, url, img, price, notes, addedAt: Date.now()});
+  }
+  save(items);
+  render();
+  resetForm();
+});
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(items, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'lista-profetica-backup.json';
+  a.click();
+});
+document.getElementById('f-import').addEventListener('change', function(){
+  const file = this.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if(Array.isArray(imported)){
+        items = imported;
+        save(items);
+        render();
+        alert('Backup importado com sucesso!');
+      }
+    } catch(e){ alert('Arquivo inválido.'); }
+  };
+  reader.readAsText(file);
+});
+
+render();
+</script>
+</body>
+</html>
