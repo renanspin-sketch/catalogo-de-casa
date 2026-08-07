@@ -1,20 +1,30 @@
-const { put, head } = require('@vercel/blob');
+const { put, del, list, head } = require('@vercel/blob');
 
-const DATA_PATH = 'data/items.json';
+const PREFIX = 'data/items/';
 
-async function readItems() {
+async function fetchJson(url) {
+  const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function listItems() {
+  const { blobs } = await list({ prefix: PREFIX });
+  const results = await Promise.all(blobs.map((b) => fetchJson(b.url).catch(() => null)));
+  return results.filter(Boolean).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+}
+
+async function getItem(id) {
   try {
-    const info = await head(DATA_PATH);
-    const res = await fetch(info.url + '?v=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) return [];
-    return await res.json();
+    const info = await head(PREFIX + id + '.json');
+    return await fetchJson(info.url);
   } catch (e) {
-    return [];
+    return null;
   }
 }
 
-async function writeItems(items) {
-  await put(DATA_PATH, JSON.stringify(items, null, 2), {
+async function putItem(item) {
+  await put(PREFIX + item.id + '.json', JSON.stringify(item), {
     access: 'public',
     addRandomSuffix: false,
     allowOverwrite: true,
@@ -23,4 +33,8 @@ async function writeItems(items) {
   });
 }
 
-module.exports = { readItems, writeItems };
+async function deleteItem(id) {
+  await del(PREFIX + id + '.json');
+}
+
+module.exports = { listItems, getItem, putItem, deleteItem };
