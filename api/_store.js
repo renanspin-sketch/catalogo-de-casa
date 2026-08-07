@@ -5,7 +5,7 @@ const DATA_PATH = 'data/items.json';
 async function readItems() {
   try {
     const info = await head(DATA_PATH);
-    const res = await fetch(info.url, { cache: 'no-store' });
+    const res = await fetch(info.url + '?v=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return [];
     return await res.json();
   } catch (e) {
